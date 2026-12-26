@@ -20,3 +20,8 @@ add_executable(cache-demo-3)
 target_sources(cache-demo-3 PRIVATE demo_3.cpp)
 target_link_libraries(cache-demo-3 PRIVATE cache-lib)
 target_compile_features(cache-demo-3 PRIVATE cxx_std_23)
+
+add_executable(cache-demo-4)
+target_sources(cache-demo-4 PRIVATE demo_4.cpp)
+target_link_libraries(cache-demo-4 PRIVATE cache-lib)
+target_compile_features(cache-demo-4 PRIVATE cxx_std_23)

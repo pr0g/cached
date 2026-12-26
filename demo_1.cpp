@@ -40,13 +40,14 @@ int main(int argc, char** argv) {
         .node_count = count,
         .node_step_bytes = 0,
         .node_spacing_bytes = spacing_bytes});
-
     if (!buffer) {
       continue;
     }
 
+    construct_all<Node>(*buffer);
+
     const std::vector<size_t> indices =
-      build_indices(buffer->node_count, traversal.value());
+      build_indices(buffer->node_count, *traversal);
 
     const auto* start =
       configure_traversal_order(*buffer, buffer->node_count, indices);
@@ -61,6 +62,7 @@ int main(int argc, char** argv) {
       time_ns, buffer->node_count, memory_size_bytes,
       std::log2(memory_size_bytes));
 
+    destruct_all<Node>(*buffer);
     destroy_buffer(*buffer);
   }
   return 0;

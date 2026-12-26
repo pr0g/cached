@@ -1,11 +1,15 @@
 #ifndef INCLUDED_CACHE_H
 #define INCLUDED_CACHE_H
 
+#include <cassert>
 #include <cstddef>
+#include <memory>
+#include <new>
 #include <optional>
 #include <span>
-#include <vector>
 #include <string_view>
+#include <type_traits>
+#include <vector>
 
 struct Node {
   Node* next;
@@ -34,7 +38,8 @@ std::optional<buffer_t> create_buffer(buffer_params_t buffer_params);
 void destroy_buffer(buffer_t& buffer);
 bool buffer_params_valid(const buffer_params_t& buffer_params);
 
-Node* node_at(buffer_t& buffer, size_t index);
+template<typename T>
+T* type_at(buffer_t& buffer, size_t index);
 void* node_storage(buffer_t& buffer, const size_t index);
 // Returns the byte offset into a 'node' (used to avoid all reads of a 'node'
 // landing on the same cache line)
@@ -52,5 +57,26 @@ std::vector<size_t> build_indices(size_t node_count, traversal_e traversal);
 void shuffle_indices(std::span<size_t> indices);
 
 std::vector<size_t> generate_memory_sizes_bytes(size_t begin, size_t end);
+
+template<typename T>
+T* type_at(buffer_t& buffer, const size_t index) {
+  assert(index < buffer.node_count);
+  return std::launder(static_cast<T*>(node_storage(buffer, index)));
+}
+
+template<typename T>
+void construct_all(buffer_t& buffer) {
+  // Explicitly construct each type at the location we're going to use.
+  for (size_t i = 0; i < buffer.node_count; ++i) {
+    std::construct_at<T>(static_cast<T*>(node_storage(buffer, i)));
+  }
+}
+
+template<typename T>
+void destruct_all(buffer_t& buffer) {
+  for (size_t i = 0; i < buffer.node_count; ++i) {
+    std::destroy_at(type_at<T>(buffer, i));
+  }
+}
 
 #endif // INCLUDED_CACHE_H

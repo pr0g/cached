@@ -42,22 +42,20 @@ int main(int argc, char** argv) {
   for (const auto logical_working_set : generate_memory_sizes_bytes(10, 25)) {
     const size_t node_count = logical_working_set / node_size_bytes;
 
-    buffer_params_t cache_line_buffer_params = {
-      .node_count = node_count,
-      .node_step_bytes = 0,
-      .node_spacing_bytes = cache_line_size_bytes};
-
     // normal layout: one logical node per cache line.
-    auto cache_line_buffer = create_buffer(cache_line_buffer_params);
-
-    buffer_params_t page_buffer_params = {
-      .node_count = node_count,
-      .node_step_bytes = cache_line_size_bytes,
-      .node_spacing_bytes = page_size_bytes};
+    auto cache_line_buffer = create_buffer(
+      buffer_params_t{
+        .node_count = node_count,
+        .node_step_bytes = 0,
+        .node_spacing_bytes = cache_line_size_bytes});
 
     // TLB-stressing layout: same number of logical nodes, but one node per VM
     // page.
-    auto page_buffer = create_buffer(page_buffer_params);
+    auto page_buffer = create_buffer(
+      buffer_params_t{
+        .node_count = node_count,
+        .node_step_bytes = cache_line_size_bytes,
+        .node_spacing_bytes = page_size_bytes});
 
     if (!cache_line_buffer || !page_buffer) {
       if (cache_line_buffer) {
@@ -69,8 +67,10 @@ int main(int argc, char** argv) {
       continue;
     }
 
-    const std::vector<size_t> indices =
-      build_indices(node_count, traversal.value());
+    construct_all<Node>(*cache_line_buffer);
+    construct_all<Node>(*page_buffer);
+
+    const std::vector<size_t> indices = build_indices(node_count, *traversal);
 
     const auto* start_line =
       configure_traversal_order(*cache_line_buffer, node_count, indices);
@@ -89,7 +89,9 @@ int main(int argc, char** argv) {
       logical_working_set, node_count, cache_line_ns, page_ns,
       page_buffer->backing_bytes);
 
+    destruct_all<Node>(*cache_line_buffer);
     destroy_buffer(*cache_line_buffer);
+    destruct_all<Node>(*page_buffer);
     destroy_buffer(*page_buffer);
   }
 }

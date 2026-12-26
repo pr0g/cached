@@ -41,8 +41,10 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  construct_all<Node>(*buffer);
+
   const std::vector<size_t> indices =
-    build_indices(buffer->node_count, traversal.value());
+    build_indices(buffer->node_count, *traversal);
 
   for (size_t node_count = 1; node_count <= buffer->node_count; ++node_count) {
     const auto* start = configure_traversal_order(*buffer, node_count, indices);
@@ -50,6 +52,7 @@ int main(int argc, char** argv) {
     std::cout << std::format("{:^12}{:^18.2f}\n", node_count, time_ns);
   }
 
+  destruct_all<Node>(*buffer);
   destroy_buffer(*buffer);
 
   return 0;

@@ -3,7 +3,6 @@
 #include "chase.h"
 
 #include <algorithm>
-#include <cassert>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -12,11 +11,9 @@
 #include <iostream>
 #include <limits>
 #include <memory>
-#include <new>
 #include <numeric>
 #include <optional>
 #include <random>
-#include <type_traits>
 #include <utility>
 
 #if defined(_MSC_VER)
@@ -83,16 +80,6 @@ void deallocate_memory(void* data, size_t allocation_bytes) {
 #else
 #error "Unsupported platform"
 #endif
-}
-
-// Source - https://stackoverflow.com/a/76794371
-// Posted by Jan Schultke, modified by community.
-// See post 'Timeline' for change history
-// Retrieved 2026-11-18, License - CC BY-SA 4.0
-template<class T>
-  requires(std::is_trivially_copyable_v<T> && std::is_implicit_lifetime_v<T>)
-T* start_lifetime_as(void* p) noexcept {
-  return std::launder(static_cast<T*>(std::memmove(p, p, sizeof(T))));
 }
 
 bool buffer_params_valid(const buffer_params_t& buffer_params) {
@@ -185,14 +172,6 @@ std::optional<buffer_t> create_buffer(buffer_params_t buffer_params) {
     .node_step_bytes = buffer_params.node_step_bytes,
     .node_spacing_bytes = buffer_params.node_spacing_bytes};
 
-  // Explicitly begin the lifetime of one Node at each location we're actually
-  // going to use. This deliberately does NOT construct objects in the unused
-  // space between nodes.
-  for (size_t i = 0; i < buffer.node_count; ++i) {
-    auto* storage = node_storage(buffer, i);
-    start_lifetime_as<Node>(storage);
-  }
-
   return buffer;
 }
 
@@ -216,12 +195,6 @@ size_t node_step_offset(const buffer_t& buffer, const size_t index) {
   return (index % steps_per_space) * buffer.node_step_bytes;
 }
 
-Node* node_at(buffer_t& buffer, const size_t index) {
-  assert(index < buffer.node_count);
-  auto* storage = node_storage(buffer, index);
-  return reinterpret_cast<Node*>(storage);
-}
-
 const Node* configure_traversal_order(
   buffer_t& buffer, const size_t node_count, std::span<const size_t> indices) {
   assert(node_count > 0);
@@ -229,9 +202,9 @@ const Node* configure_traversal_order(
   for (size_t i = 0; i < node_count; ++i) {
     const size_t current = indices[i];
     const size_t next = indices[(i + 1) % node_count];
-    node_at(buffer, current)->next = node_at(buffer, next);
+    type_at<Node>(buffer, current)->next = type_at<Node>(buffer, next);
   }
-  return node_at(buffer, indices[0]);
+  return type_at<Node>(buffer, indices[0]);
 }
 
 constexpr size_t UNROLL_FACTOR = 4;
