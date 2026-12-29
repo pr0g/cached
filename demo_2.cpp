@@ -35,8 +35,7 @@ int main(int argc, char** argv) {
   }
 
   auto buffer = create_buffer(
-    buffer_params_t{
-      .node_count = count, .node_spacing_bytes = page_size_bytes});
+    buffer_params_t{.count = count, .spacing_bytes = page_size_bytes});
   if (!buffer) {
     return 1;
   }
@@ -44,12 +43,12 @@ int main(int argc, char** argv) {
   construct_all<Node>(*buffer);
 
   const std::vector<size_t> indices =
-    build_indices(buffer->node_count, *traversal);
+    build_indices(buffer->params.count, *traversal);
 
-  for (size_t node_count = 1; node_count <= buffer->node_count; ++node_count) {
-    const auto* start = configure_traversal_order(*buffer, node_count, indices);
+  for (size_t count = 1; count <= buffer->params.count; ++count) {
+    const auto* start = configure_traversal_order(*buffer, count, indices);
     const double time_ns = measure_repeated(start, repeats);
-    std::cout << std::format("{:^12}{:^18.2f}\n", node_count, time_ns);
+    std::cout << std::format("{:^12}{:^18.2f}\n", count, time_ns);
   }
 
   destruct_all<Node>(*buffer);

@@ -40,22 +40,22 @@ int main(int argc, char** argv) {
   }
 
   for (const auto logical_working_set : generate_memory_sizes_bytes(10, 25)) {
-    const size_t node_count = logical_working_set / node_size_bytes;
+    const size_t count = logical_working_set / node_size_bytes;
 
     // normal layout: one logical node per cache line.
     auto cache_line_buffer = create_buffer(
       buffer_params_t{
-        .node_count = node_count,
-        .node_step_bytes = 0,
-        .node_spacing_bytes = cache_line_size_bytes});
+        .count = count,
+        .step_bytes = 0,
+        .spacing_bytes = cache_line_size_bytes});
 
     // TLB-stressing layout: same number of logical nodes, but one node per VM
     // page.
     auto page_buffer = create_buffer(
       buffer_params_t{
-        .node_count = node_count,
-        .node_step_bytes = cache_line_size_bytes,
-        .node_spacing_bytes = page_size_bytes});
+        .count = count,
+        .step_bytes = cache_line_size_bytes,
+        .spacing_bytes = page_size_bytes});
 
     if (!cache_line_buffer || !page_buffer) {
       if (cache_line_buffer) {
@@ -70,12 +70,12 @@ int main(int argc, char** argv) {
     construct_all<Node>(*cache_line_buffer);
     construct_all<Node>(*page_buffer);
 
-    const std::vector<size_t> indices = build_indices(node_count, *traversal);
+    const std::vector<size_t> indices = build_indices(count, *traversal);
 
     const auto* start_line =
-      configure_traversal_order(*cache_line_buffer, node_count, indices);
+      configure_traversal_order(*cache_line_buffer, count, indices);
     const auto* start_page =
-      configure_traversal_order(*page_buffer, node_count, indices);
+      configure_traversal_order(*page_buffer, count, indices);
 
     const double cache_line_ns = measure_repeated(start_line, repeats);
     const double page_ns = measure_repeated(start_page, repeats);
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
       "cache-line {:10.4f} ns, "
       "page-spaced {:10.4f} ns, "
       "page mapping {:12} bytes\n",
-      logical_working_set, node_count, cache_line_ns, page_ns,
+      logical_working_set, count, cache_line_ns, page_ns,
       page_buffer->backing_bytes);
 
     destruct_all<Node>(*cache_line_buffer);

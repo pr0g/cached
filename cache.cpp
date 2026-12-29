@@ -69,7 +69,7 @@ void* allocate_virtual_memory(const size_t allocation_size_bytes) {
 #endif
 }
 
-void deallocate_memory(void* data, size_t allocation_bytes) {
+void deallocate_memory(void* data, const size_t allocation_bytes) {
   if (data == nullptr) {
     return;
   }
@@ -82,32 +82,40 @@ void deallocate_memory(void* data, size_t allocation_bytes) {
 #endif
 }
 
+namespace {
+  size_t step_offset(const buffer_t& buffer, const size_t index) {
+    if (buffer.params.step_bytes == 0) {
+      return 0;
+    }
+    const size_t steps_per_space =
+      buffer.params.spacing_bytes / buffer.params.step_bytes;
+    return (index % steps_per_space) * buffer.params.step_bytes;
+  }
+} // namespace
+
 bool buffer_params_valid(const buffer_params_t& buffer_params) {
   const size_t allocation_bytes =
-    buffer_params.node_count * buffer_params.node_spacing_bytes;
+    buffer_params.count * buffer_params.spacing_bytes;
   constexpr size_t size_64_gibibytes = 68'719'476'736;
-  if (allocation_bytes < sizeof(Node) || allocation_bytes > size_64_gibibytes) {
+  if (allocation_bytes > size_64_gibibytes) {
     std::cerr << std::format(
       "Allocation size of {}, with count: {} and spacing: {} is not "
       "supported\n",
-      allocation_bytes, buffer_params.node_count,
-      buffer_params.node_spacing_bytes);
+      allocation_bytes, buffer_params.count, buffer_params.spacing_bytes);
     return false;
   }
-  if (
-    buffer_params.node_step_bytes % sizeof(Node) != 0
-    || buffer_params.node_step_bytes >= buffer_params.node_spacing_bytes) {
+  if (buffer_params.step_bytes >= buffer_params.spacing_bytes) {
     std::cerr << std::format(
-      "Node step bytes {} must be less than node spacing {}\n",
-      buffer_params.node_step_bytes, buffer_params.node_spacing_bytes);
+      "Step bytes {} must be less than spacing bytes {}\n",
+      buffer_params.step_bytes, buffer_params.spacing_bytes);
     return false;
   }
   return true;
 }
 
-void* node_storage(buffer_t& buffer, const size_t index) {
-  return buffer.memory + index * buffer.node_spacing_bytes
-       + node_step_offset(buffer, index);
+void* storage(buffer_t& buffer, const size_t index) {
+  return buffer.memory + index * buffer.params.spacing_bytes
+       + step_offset(buffer, index);
 }
 
 std::optional<traversal_e> traversal_from_arg(std::string_view traversal) {
@@ -134,9 +142,8 @@ std::optional<traversal_e> traversal_arg_helper(int argc, char** argv) {
   return traversal;
 }
 
-std::vector<size_t> build_indices(
-  size_t node_count, const traversal_e traversal) {
-  std::vector<size_t> indices(node_count);
+std::vector<size_t> build_indices(size_t count, const traversal_e traversal) {
+  std::vector<size_t> indices(count);
   std::iota(indices.begin(), indices.end(), 0);
   if (traversal == traversal_e::random) {
     shuffle_indices(indices);
@@ -156,7 +163,7 @@ std::optional<buffer_t> create_buffer(buffer_params_t buffer_params) {
   }
 
   const auto allocation_bytes =
-    buffer_params.node_count * buffer_params.node_spacing_bytes;
+    buffer_params.count * buffer_params.spacing_bytes;
 
   void* memory = allocate_virtual_memory(allocation_bytes);
   if (memory == nullptr) {
@@ -167,10 +174,8 @@ std::optional<buffer_t> create_buffer(buffer_params_t buffer_params) {
 
   buffer_t buffer{
     .memory = static_cast<std::byte*>(memory),
-    .node_count = buffer_params.node_count,
-    .backing_bytes = allocation_bytes,
-    .node_step_bytes = buffer_params.node_step_bytes,
-    .node_spacing_bytes = buffer_params.node_spacing_bytes};
+    .params = buffer_params,
+    .backing_bytes = allocation_bytes};
 
   return buffer;
 }
@@ -180,28 +185,17 @@ void destroy_buffer(buffer_t& buffer) {
     deallocate_memory(buffer.memory, buffer.backing_bytes);
     buffer.memory = nullptr;
   }
-  buffer.node_count = 0;
-  buffer.node_step_bytes = 0;
-  buffer.node_spacing_bytes = 0;
+  buffer.params = {};
   buffer.backing_bytes = 0;
 }
 
-size_t node_step_offset(const buffer_t& buffer, const size_t index) {
-  if (buffer.node_step_bytes == 0) {
-    return 0;
-  }
-  const size_t steps_per_space =
-    buffer.node_spacing_bytes / buffer.node_step_bytes;
-  return (index % steps_per_space) * buffer.node_step_bytes;
-}
-
 const Node* configure_traversal_order(
-  buffer_t& buffer, const size_t node_count, std::span<const size_t> indices) {
-  assert(node_count > 0);
-  assert(node_count <= buffer.node_count);
-  for (size_t i = 0; i < node_count; ++i) {
+  buffer_t& buffer, const size_t count, std::span<const size_t> indices) {
+  assert(count > 0);
+  assert(count <= buffer.params.count);
+  for (size_t i = 0; i < count; ++i) {
     const size_t current = indices[i];
-    const size_t next = indices[(i + 1) % node_count];
+    const size_t next = indices[(i + 1) % count];
     type_at<Node>(buffer, current)->next = type_at<Node>(buffer, next);
   }
   return type_at<Node>(buffer, indices[0]);

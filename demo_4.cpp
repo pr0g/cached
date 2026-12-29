@@ -28,7 +28,7 @@ static std::optional<double> run(
   std::vector<std::jthread> threads;
 
   auto buffer = create_buffer(
-    buffer_params_t{.node_count = thread_count, .node_spacing_bytes = spacing});
+    buffer_params_t{.count = thread_count, .spacing_bytes = spacing});
 
   if (!buffer) {
     return std::nullopt;
