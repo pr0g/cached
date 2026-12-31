@@ -15,3 +15,7 @@ This demo allows you to specify the page size (`--page-size`) (likely either 409
 ## cache-demo-3
 
 This demo is inspired by Figure 3.12 in _What Every Programmer Should Know About Memory_. It attempts to reproduce the same results for a modern CPU. The node size (`--node-size`) determines the spacing of the elements (it's best to use the cache-line size of the target CPU), the cache line size (`--cache-line-size`) can also be set, and then the page size (`--page-size`). The demo allocates a node on a new page for every allocation (and reserves a large amount of virtual memory to make this possible). By setting the cache line size, this ensures each page allocation doesn't end up in the same cache set. An offset into each page will be used, which wraps around when the set size is exceeded to ensure an even distribution of cache lines are used.
+
+## cache-demo-4
+
+This demo is a canonical example of false sharing. You can specify `--threads` to set the number of threads used, `--spacing` to adjust the gap/offset between each counter (used per thread), `--increments` sets the total number of increments to be performed, and `--repeats` allows you to control how many times to run the demo/experiment at a time (the fastest time is then returned in the output). Notice the difference in performance when setting spacing to either 64 or 128 (depending on the cache line size of the platform) to adjust the space between the counters. When counters are on their own cache line, false sharing is avoided.
