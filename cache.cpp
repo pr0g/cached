@@ -84,12 +84,12 @@ void deallocate_memory(void* data, const size_t allocation_bytes) {
 
 namespace {
   size_t step_offset(const buffer_t& buffer, const size_t index) {
-    if (buffer.params.step_bytes == 0) {
+    if (buffer.state.step_bytes == 0) {
       return 0;
     }
     const size_t steps_per_space =
-      buffer.params.spacing_bytes / buffer.params.step_bytes;
-    return (index % steps_per_space) * buffer.params.step_bytes;
+      buffer.state.spacing_bytes / buffer.state.step_bytes;
+    return (index % steps_per_space) * buffer.state.step_bytes;
   }
 } // namespace
 
@@ -114,7 +114,7 @@ bool buffer_params_valid(const buffer_params_t& buffer_params) {
 }
 
 void* storage(buffer_t& buffer, const size_t index) {
-  return buffer.memory + index * buffer.params.spacing_bytes
+  return buffer.memory + index * buffer.state.spacing_bytes
        + step_offset(buffer, index);
 }
 
@@ -174,7 +174,7 @@ std::optional<buffer_t> create_buffer(buffer_params_t buffer_params) {
 
   buffer_t buffer{
     .memory = static_cast<std::byte*>(memory),
-    .params = buffer_params,
+    .state = buffer_params,
     .backing_bytes = allocation_bytes};
 
   return buffer;
@@ -185,14 +185,14 @@ void destroy_buffer(buffer_t& buffer) {
     deallocate_memory(buffer.memory, buffer.backing_bytes);
     buffer.memory = nullptr;
   }
-  buffer.params = {};
+  buffer.state = {};
   buffer.backing_bytes = 0;
 }
 
 const Node* configure_traversal_order(
   buffer_t& buffer, const size_t count, std::span<const size_t> indices) {
   assert(count > 0);
-  assert(count <= buffer.params.count);
+  assert(count <= buffer.state.count);
   for (size_t i = 0; i < count; ++i) {
     const size_t current = indices[i];
     const size_t next = indices[(i + 1) % count];

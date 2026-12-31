@@ -43,9 +43,9 @@ int main(int argc, char** argv) {
   construct_all<Node>(*buffer);
 
   const std::vector<size_t> indices =
-    build_indices(buffer->params.count, *traversal);
+    build_indices(buffer->state.count, *traversal);
 
-  for (size_t count = 1; count <= buffer->params.count; ++count) {
+  for (size_t count = 1; count <= buffer->state.count; ++count) {
     const auto* start = configure_traversal_order(*buffer, count, indices);
     const double time_ns = measure_repeated(start, repeats);
     std::cout << std::format("{:^12}{:^18.2f}\n", count, time_ns);

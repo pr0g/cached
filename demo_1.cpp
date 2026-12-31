@@ -45,10 +45,10 @@ int main(int argc, char** argv) {
     construct_all<Node>(*buffer);
 
     const std::vector<size_t> indices =
-      build_indices(buffer->params.count, *traversal);
+      build_indices(buffer->state.count, *traversal);
 
     const auto* start =
-      configure_traversal_order(*buffer, buffer->params.count, indices);
+      configure_traversal_order(*buffer, buffer->state.count, indices);
 
     const double time_ns = measure_repeated(start, repeats);
 
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
       "pointer count: {:10}, "
       "memory size: {:10}, "
       "power: {:2}\n",
-      time_ns, buffer->params.count, memory_size_bytes,
+      time_ns, buffer->state.count, memory_size_bytes,
       std::log2(memory_size_bytes));
 
     destruct_all<Node>(*buffer);

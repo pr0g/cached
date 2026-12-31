@@ -15,15 +15,18 @@ struct Node {
   Node* next;
 };
 
-struct buffer_params_t {
+struct buffer_state_t {
   size_t count = 0;
   size_t step_bytes = 0;
   size_t spacing_bytes = 0;
 };
 
+// alias for buffer_state_t to use when setting up arguments to pass
+using buffer_params_t = buffer_state_t;
+
 struct buffer_t {
   std::byte* memory = nullptr;
-  buffer_params_t params;
+  buffer_state_t state;
   size_t backing_bytes = 0;
 };
 
@@ -61,16 +64,16 @@ T* type_at(buffer_t& buffer, const size_t index) {
 
 template<typename T>
 void construct_all(buffer_t& buffer) {
-  assert(sizeof(T) <= buffer.params.spacing_bytes);
+  assert(sizeof(T) <= buffer.state.spacing_bytes);
   // Explicitly construct each type at the location we're going to use.
-  for (size_t i = 0; i < buffer.params.count; ++i) {
+  for (size_t i = 0; i < buffer.state.count; ++i) {
     std::construct_at<T>(static_cast<T*>(storage(buffer, i)));
   }
 }
 
 template<typename T>
 void destruct_all(buffer_t& buffer) {
-  for (size_t i = 0; i < buffer.params.count; ++i) {
+  for (size_t i = 0; i < buffer.state.count; ++i) {
     std::destroy_at(type_at<T>(buffer, i));
   }
 }
